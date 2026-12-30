@@ -22,14 +22,15 @@ export async function connectDb(): Promise<void> {
     console.warn("[db] MONGODB_URI not set -- progress will not persist");
     return;
   }
+  // The driver connects by itself later when the database is not up yet. Until then loading a save
+  // fails and the player is refused (they practise locally), so nobody plays a round that is lost.
+  client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
+  players = client.db().collection<PlayerDoc>("players");
   try {
-    client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
     await client.connect();
-    players = client.db().collection<PlayerDoc>("players");
     console.log("[db] connected to MongoDB");
   } catch (err) {
-    console.warn("[db] connect failed -- progress will not persist:", err);
-    client = players = null;
+    console.warn("[db] not reachable yet, saves are refused until it is:", (err as Error)?.message);
   }
 }
 export const closeDb = () => client?.close().catch(() => {});
